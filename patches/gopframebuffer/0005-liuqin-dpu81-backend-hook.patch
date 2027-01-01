@@ -1,0 +1,19 @@
+diff --git a/NativeLegacyDisplay.cpp b/NativeLegacyDisplay.cpp
+--- a/NativeLegacyDisplay.cpp
++++ b/NativeLegacyDisplay.cpp
+@@ -481,6 +481,7 @@
+ static constexpr uint64_t kDisplayColorID=100,kDisplayTimingID=1000;
+ #endif
+ static const NativeDpuBackendOps *gDpuBackendOps=nullptr;
++extern "C" bool liuqin_dpu81_backend_probe(void);
+ extern "C" volatile uint64_t native_legacy_relbuf_notified=0;
+ extern "C" volatile uint64_t native_legacy_latchup_broken=0;
+ extern "C" IOReturn native_legacy_relbuf_notify(void *display,uint32_t swapID,uint64_t time1,uint64_t time2);
+@@ -813,6 +814,7 @@
+         unsigned mode=0;PE_parse_boot_argn("dpu-scanout",&mode,sizeof(mode));
+         if(mode<2 || !&native_ufs_dpu_map || !&native_ufs_dpu_state || !(native_ufs_dpu_state>>31) || !primary)return;
+         if(native_legacy_turned)return;   // the pipes would show the compositor's landscape surfaces unturned
++        if(!liuqin_dpu81_backend_probe())return;   // liuqin fusion: DPU 8.1 ABI-v1 backend; false keeps the fb-gpu fallback
+         IODeviceMemory *memory=IODeviceMemory::withRange(0xae01000,0x8f000);
+         mdpMap=memory?memory->map(kIOMapAnywhere|kIOMapInhibitCache):nullptr;
+         if(memory)memory->release();

@@ -1,0 +1,50 @@
+diff --git a/NativeLegacyDisplay.cpp b/NativeLegacyDisplay.cpp
+--- a/NativeLegacyDisplay.cpp
++++ b/NativeLegacyDisplay.cpp
+@@ -2458,15 +2458,25 @@
+     // What is measured: the active size is the GOP mode this backend scans out, the refresh rate is the rate of its own refresh
+     // tick (vsync=, 60 by default). What is derived: the blanking, from the CVT reduced-blanking rule for that size (a GOP display
+     // has no timing generator), and the pixel clock from it. The color element is 8-bit RGB SDR with sRGB chromaticities. The
+     // physical size comes only from the provider's dot pitch; without one it is left out, as no panel size is known here.
++    struct LiuqinDisplayTiming {uint32_t hBlank,vBlank,hFront,hSync,vFront,vSync;};
++    // Blanking of the published timing. At 60 Hz the 160 x 23 blanking fits EDID's 16-bit 10 kHz pixel clock (34,139).
++    // At 120 Hz it needs 68,278 (682.8 MHz), which clips to 0xffff in the EDID detailed timing and advertises 115.18 Hz
++    // instead of the 120 Hz timing element. Tighter blanking above 60 Hz keeps 1800x2880@120 at 64,777 (647.77 MHz,
++    // 119.999 Hz) and inside the EDID field. Both the timing element and the EDID use this same helper.
++    static LiuqinDisplayTiming liuqinDisplayTiming(unsigned hz) {
++        if(hz>60)return {64,16,16,16,4,4};
++        return {160,23,48,32,3,6};
++    }
+     bool publishDisplayAttributes(uint32_t width,uint32_t height) {
+-        unsigned hz=60;PE_parse_boot_argn("vsync",&hz,sizeof(hz));if(!hz || hz>240)hz=60;
++        unsigned hz=native_legacy_refresh_hz();if(!hz || hz>240)hz=60;
+         uint8_t timingData[80]={};
+-        uint32_t hTotal=width+160,vTotal=height+23;
++        const LiuqinDisplayTiming b=liuqinDisplayTiming(hz);
++        uint32_t hTotal=width+b.hBlank,vTotal=height+b.vBlank;
+         auto word=[&](unsigned offset,uint32_t value){memcpy(timingData+offset,&value,4);};
+-        word(4,hTotal);word(8,width);word(12,32);word(16,80);word(20,48);word(28,1);
+-        word(36,vTotal);word(40,height);word(44,6);word(48,14);word(52,3);word(56,hz<<16);
++        word(4,hTotal);word(8,width);word(12,b.hSync);word(16,b.hFront+b.hSync);word(20,b.hFront);word(28,1);
++        word(36,vTotal);word(40,height);word(44,b.vSync);word(48,b.vBlank-b.vFront-b.vSync);word(52,b.vFront);word(56,hz<<16);
+         word(68,(uint32_t)((uint64_t)hTotal*vTotal*hz));
+         OSObject *timing=native_legacy_ioav_timing(timingData,2,4);
+         OSObject *color=native_legacy_ioav_color(2,8,0,0,0,16,false,nullptr,nullptr,nullptr,nullptr);
+         OSDictionary *attributes=OSDictionary::withCapacity(16),*product=OSDictionary::withCapacity(8),*chromaticity=OSDictionary::withCapacity(3);
+@@ -2554,11 +2564,13 @@
+         edid[24]=0x02;                         // RGB 4:4:4; the preferred timing is the native mode
+         static const uint8_t srgb[10]={0xee,0x91,0xa3,0x54,0x4c,0x99,0x26,0x0f,0x50,0x54};
+         memcpy(edid+25,srgb,10);
+         for(unsigned i=38;i<54;++i)edid[i]=0x01;   // no standard timings
+-        // Detailed timing: the derived reduced-blanking timing of publishDisplayAttributes (blanking 160 x 23, sync 32 x 6, front 48 x 3).
+-        unsigned hz=60;PE_parse_boot_argn("vsync",&hz,sizeof(hz));if(!hz || hz>240)hz=60;
+-        const uint32_t hBlank=160,vBlank=23,hFront=48,hSync=32,vFront=3,vSync=6;
++        // Detailed timing: the derived timing of publishDisplayAttributes; liuqinDisplayTiming() keeps the 120 Hz
++        // pixel clock inside the 16-bit 10 kHz field instead of clipping it to 0xffff.
++        unsigned hz=native_legacy_refresh_hz();if(!hz || hz>240)hz=60;
++        const LiuqinDisplayTiming b=liuqinDisplayTiming(hz);
++        const uint32_t hBlank=b.hBlank,vBlank=b.vBlank,hFront=b.hFront,hSync=b.hSync,vFront=b.vFront,vSync=b.vSync;
+         uint64_t clock=(uint64_t)(width+hBlank)*(height+vBlank)*hz/10000;if(clock>0xffff)clock=0xffff;
+         uint8_t *d=edid+54;
+         d[0]=(uint8_t)clock;d[1]=(uint8_t)(clock>>8);
+         d[2]=(uint8_t)width;d[3]=(uint8_t)hBlank;d[4]=(uint8_t)(((width>>8)&0xf)<<4|((hBlank>>8)&0xf));

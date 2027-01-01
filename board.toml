@@ -128,17 +128,27 @@
   "cpufreq-l3=1",
   "mem-speed=1",
   "smp=1",
-  # liuqin fusion: report native portrait 1800x2880 so macOS rotates the picture; DPU 8.1 backend
-  # scans the portrait compositor surface directly (no per-frame CPU/GPU copy or rotation).
-  "gop-landscape=0",
-  "dpu-scanout=2",
+  # Restore the official 0.4.10 display path: landscape 2880x1800 with the GPU doing the 90-degree turn, 60 Hz.
+  "dpu-scanout=0",
   # The display on a dock as a second screen (ShengDp.cpp, ShengExternalDisplay.cpp); 0 leaves it out.
   "dp=3",
   "gpu-power=9",
   "gpu-metal=1",
   "ir3-debug=noaliastex",
   "gpu-dcvs=1",
+  # Performance profile: lowest idle state stays 285 MHz, but touch/typing holds 900 MHz for 2.5 s.
   "gpu-dcvs-min=2",
+  "gpu-dcvs-input-mhz=900",
+  "gpu-dcvs-boost-ms=2500",
+  # CPU governor: touch/typing boosts the P clusters to their highest LUT state for 2.5 s; frames keep all clusters
+  # at their highest allowed state for 600 ms.
+  "cpufreq-boost-ms=2500",
+  "cpufreq-frame-ms=600",
+  "cpufreq-frame-pct=100",
+  # Touch controller: maximum 9.6 MHz SPI clock and IRQ-driven frame reads (no polling sleep).
+  "touch-hz=9600000",
+  "touch-spi-irq=1",
+  "touch-poll=0",
   "thermal=1",
   "thermal-level=1",
   "fb-gpu=1",
@@ -152,11 +162,13 @@
   "usb=1",
   "adsp=2",
   "battery=1",
+  # ChargeAuth on, mode 1: automatically accept Xiaomi MIPPS after authentication and any other maker's PPS charger.
+  "charge-auth=1",
   "audio=5",
   "wifi=1",
   "bluetooth=1",
   "board-clock=3",
-  "vsync=120",
+  "vsync=60",
   "vsync-fixed=1",
   "ca-triple-buffer=1",
   "ca-free-wakeup=1",

@@ -1675,7 +1675,7 @@ bool liuqin_dpu81_backend_probe(void) {
     const int rc = native_dpu_register_backend(&gLiuqinDpu81Ops);
     liuqin_dpu81_stats[0] = (rc == 0) ? 1 : -2;
     IOLog("[LIUQIN-DPU81] backend probe rc=%d abi=%u struct=%zu\n", rc,
-          gLiuqinDpu81Ops.abiVersion, gLiuqinDpu81Ops.structSize);
+          gLiuqinDpu81Ops.abiVersion, (size_t)gLiuqinDpu81Ops.structSize);
     return rc == 0;
 #else
     return true;

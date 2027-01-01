@@ -671,16 +671,21 @@ static void gpu_dcvs_loop(void *, wait_result_t)
     if (floor < 1) floor = 1;
     if (floor > PongAdrenoPowerLevelCount) floor = PongAdrenoPowerLevelCount;
 
-    // After user input the level stays at LQ_GPU_INPUT_MHZ or above for this long, so that a scroll or an app launch does not start
-    // from the floor. Not at the top: typing or moving the pointer would hold 900 MHz the whole time.
+    // After user input the level stays at the input floor or above for this long, so that a scroll or an app launch does not start
+    // from the floor. Not at the top: typing or moving the pointer would hold 900 MHz the whole time. A board can raise the input
+    // floor (liuqin performance profile: 900 MHz) with gpu-dcvs-input-mhz=.
     unsigned boost_ms = 800;
     PE_parse_boot_argn("gpu-dcvs-boost-ms", &boost_ms, sizeof(boost_ms));
+    unsigned input_mhz = LQ_GPU_INPUT_MHZ;
+    PE_parse_boot_argn("gpu-dcvs-input-mhz", &input_mhz, sizeof(input_mhz));
     uint64_t boost_abs = 0, wake_abs = 0;
     nanoseconds_to_absolutetime(uint64_t(boost_ms) * 1000000ull, &boost_abs);
     nanoseconds_to_absolutetime(50000000ull, &wake_abs);
 
     uint32_t mhz[PongAdrenoPowerLevelCount + 1] = {}; // by level, 1 the lowest
     for (unsigned l = 1; l <= PongAdrenoPowerLevelCount; ++l) mhz[l] = PongAdrenoPowerLevels[PongAdrenoPowerLevelCount - l].hz / 1000000u;
+    if (input_mhz < mhz[1]) input_mhz = mhz[1];
+    if (input_mhz > mhz[PongAdrenoPowerLevelCount]) input_mhz = mhz[PongAdrenoPowerLevelCount];
     struct lq_gpu_load load = {};
     unsigned cur = PongAdrenoPowerLevelCount; // started at top (level 13 = 900 MHz)
     native_gpu_dcvs[0] = 1;
@@ -747,7 +752,7 @@ static void gpu_dcvs_loop(void *, wait_result_t)
                 touch_end = t + boost_abs;
             }
             uint64_t least = 0;
-            if (t < touch_end) least = LQ_GPU_INPUT_MHZ;
+            if (t < touch_end) least = input_mhz;
             else if (t < wake_end) least = cur_mhz * 2u > 580u ? cur_mhz * 2u : 580u;
             const unsigned least_level = lq_gpu_level_for(mhz, PongAdrenoPowerLevelCount, least);
             if (want < least_level) want = least_level;

@@ -1,0 +1,21 @@
+name: probe runner
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: Probe
+        run: |
+          uname -a
+          sw_vers
+          sysctl -n machdep.cpu.brand_string || true
+          sysctl -n hw.memsize || true
+          xcodebuild -version || true
+          ls /Applications | grep -i xcode || true
+          df -h . / || true
+          which python3; python3 --version
+          which brew || true
+          ls -la
